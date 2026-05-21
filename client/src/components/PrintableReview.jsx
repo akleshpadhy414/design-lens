@@ -85,18 +85,36 @@ export default function PrintableReview({ review, screens = [] }) {
               </tr>
             </thead>
             <tbody>
-              {copySuggestions.map((row, i) => (
-                <tr key={i} style={{ borderBottom: "1px solid #eee" }} className="print-break-inside-avoid">
-                  <td style={{ ...td, color: "#a00" }}>{row.current}</td>
-                  <td style={{ ...td, color: "#080" }}>{row.suggested}</td>
-                  <td style={td}>{row.reason}</td>
-                  {screens.length > 1 && (
-                    <td style={td}>
-                      {(row.screens || []).map((n) => `#${n}`).join(", ")}
+              {copySuggestions.map((row, i) => {
+                const noChange =
+                  typeof row.current === "string" &&
+                  typeof row.suggested === "string" &&
+                  row.current.trim() === row.suggested.trim();
+                return (
+                  <tr
+                    key={i}
+                    style={{
+                      borderBottom: "1px solid #eee",
+                      backgroundColor: noChange ? "#ecfdf5" : undefined,
+                      borderLeft: noChange ? "3px solid #10b981" : undefined,
+                    }}
+                    className="print-break-inside-avoid"
+                  >
+                    <td style={{ ...td, color: noChange ? "#065f46" : "#a00" }}>{row.current}</td>
+                    <td style={{ ...td, color: "#065f46", fontWeight: noChange ? 700 : 400 }}>
+                      {noChange ? "✓ LOOKS GOOD" : row.suggested}
                     </td>
-                  )}
-                </tr>
-              ))}
+                    <td style={{ ...td, fontStyle: noChange ? "italic" : "normal", color: noChange ? "#047857" : undefined }}>
+                      {row.reason}
+                    </td>
+                    {screens.length > 1 && (
+                      <td style={td}>
+                        {(row.screens || []).map((n) => `#${n}`).join(", ")}
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </section>

@@ -593,28 +593,56 @@ function CopyTable({ suggestions, screens = [], compact = false, onOpenScreen })
           </tr>
         </thead>
         <tbody>
-          {suggestions.map((row, i) => (
-            <tr key={i} className="border-b border-gray-100 last:border-0">
-              {screens.length > 1 && (
-                <td className="px-4 py-3">
-                  <ScreenBadges screenNums={row.screens} screens={screens} onOpenScreen={onOpenScreen} />
+          {suggestions.map((row, i) => {
+            const noChange =
+              typeof row.current === "string" &&
+              typeof row.suggested === "string" &&
+              row.current.trim() === row.suggested.trim();
+            return (
+              <tr
+                key={i}
+                className={`border-b border-gray-100 last:border-0 ${
+                  noChange ? "bg-emerald-50/60 border-l-4 border-l-emerald-400" : ""
+                }`}
+              >
+                {screens.length > 1 && (
+                  <td className="px-4 py-3">
+                    <ScreenBadges screenNums={row.screens} screens={screens} onOpenScreen={onOpenScreen} />
+                  </td>
+                )}
+                <td className="px-5 py-3">
+                  <code
+                    className={`text-xs px-1.5 py-0.5 rounded ${
+                      noChange
+                        ? "bg-emerald-100/70 text-emerald-800"
+                        : "bg-red-50 text-red-700"
+                    }`}
+                  >
+                    {row.current}
+                  </code>
                 </td>
-              )}
-              <td className="px-5 py-3">
-                <code className="text-xs bg-red-50 text-red-700 px-1.5 py-0.5 rounded">
-                  {row.current}
-                </code>
-              </td>
-              <td className="px-5 py-3">
-                <code className="text-xs bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded">
-                  {row.suggested}
-                </code>
-              </td>
-              <td className="px-5 py-3 text-xs text-gray-500">
-                {row.reason}
-              </td>
-            </tr>
-          ))}
+                <td className="px-5 py-3">
+                  {noChange ? (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-100 px-2 py-1 rounded-full uppercase tracking-wide">
+                      <CheckIcon size={12} strokeWidth={3} />
+                      Looks good
+                    </span>
+                  ) : (
+                    <code className="text-xs bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded">
+                      {row.suggested}
+                    </code>
+                  )}
+                </td>
+                <td
+                  className={`px-5 py-3 text-xs ${
+                    noChange ? "text-emerald-700/70 italic" : "text-gray-500"
+                  }`}
+                >
+                  {row.reason}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
