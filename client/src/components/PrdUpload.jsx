@@ -1,7 +1,34 @@
-import { Upload, ArrowRight, SkipForward } from "lucide-react";
+import { useRef, useState } from "react";
+import { Upload, ArrowRight, SkipForward, Loader2, FileText } from "lucide-react";
+import { extractPdfText } from "../lib/api.js";
 
 export default function PrdUpload({ prdText, setPrdText, onNext }) {
   const canProceed = prdText.trim().length > 20;
+  const fileInputRef = useRef(null);
+  const [pdfState, setPdfState] = useState({
+    status: "idle", // "idle" | "extracting" | "done" | "error"
+    fileName: null,
+    pages: null,
+    error: null,
+  });
+
+  async function handlePdfChange(e) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow picking the same file again later
+    if (!file) return;
+    if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
+      setPdfState({ status: "error", fileName: file.name, pages: null, error: "That doesn't look like a PDF." });
+      return;
+    }
+    setPdfState({ status: "extracting", fileName: file.name, pages: null, error: null });
+    try {
+      const { text, pages } = await extractPdfText(file);
+      setPrdText(text);
+      setPdfState({ status: "done", fileName: file.name, pages, error: null });
+    } catch (err) {
+      setPdfState({ status: "error", fileName: file.name, pages: null, error: err.message || "Couldn't read this PDF." });
+    }
+  }
 
   return (
     <div className="max-w-3xl">
@@ -27,14 +54,48 @@ export default function PrdUpload({ prdText, setPrdText, onNext }) {
         </div>
       </div>
 
-      <div className="mt-4 flex items-center gap-3">
+      <div className="mt-4 flex items-center gap-3 flex-wrap">
         <button
-          disabled
-          className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm text-gray-400 bg-gray-100 cursor-not-allowed"
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={pdfState.status === "extracting"}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${
+            pdfState.status === "extracting"
+              ? "text-gray-400 bg-gray-50 border-gray-200 cursor-wait"
+              : "text-gray-700 bg-white border-gray-200 hover:bg-gray-50"
+          }`}
         >
-          <Upload size={16} /> Upload PDF
-          <span className="text-xs opacity-60">(coming soon)</span>
+          {pdfState.status === "extracting" ? (
+            <>
+              <Loader2 size={16} className="animate-spin" /> Extracting…
+            </>
+          ) : (
+            <>
+              <Upload size={16} /> Upload PDF
+            </>
+          )}
         </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/pdf,.pdf"
+          onChange={handlePdfChange}
+          className="hidden"
+        />
+        {pdfState.status === "done" && (
+          <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-md">
+            <FileText size={12} />
+            <span className="truncate max-w-[260px]" title={pdfState.fileName}>
+              {pdfState.fileName}
+            </span>
+            {pdfState.pages != null && <span className="text-emerald-500">· {pdfState.pages} pages</span>}
+          </span>
+        )}
+        {pdfState.status === "error" && (
+          <span className="text-xs text-red-600 bg-red-50 border border-red-200 px-2 py-1 rounded-md">
+            {pdfState.error}
+          </span>
+        )}
       </div>
 
       <div className="mt-8 flex justify-end items-center gap-4">

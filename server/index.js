@@ -13,6 +13,7 @@ import { runCopyWriter } from "./agents/copyWriter.js";
 import { runReferenceRenderer } from "./agents/referenceRenderer.js";
 import { DEFAULT_MODELS } from "./lib/provider.js";
 import { requireUser } from "./lib/auth.js";
+import { PDFParse } from "pdf-parse";
 import { getKey, listKeysMeta } from "./lib/keystore.js";
 import settingsRouter from "./routes/settings.js";
 
@@ -99,6 +100,48 @@ async function resolveUserCredentials(userId, requestedProvider) {
   if (!apiKey) throw new Error(`Stored ${provider} key could not be read`);
   return { provider, apiKey };
 }
+
+// Extract text from a PDF. Body: { pdfBase64 } where pdfBase64 is either a
+// data URL ("data:application/pdf;base64,...") or the raw base64 payload.
+// Returns { text, pages, chars } on success.
+app.post("/api/extract-pdf", requireUser, async (req, res) => {
+  const { pdfBase64 } = req.body || {};
+  if (typeof pdfBase64 !== "string" || pdfBase64.length === 0) {
+    return res.status(400).json({ error: "pdfBase64 is required" });
+  }
+  const commaIdx = pdfBase64.indexOf(",");
+  const b64 = commaIdx >= 0 ? pdfBase64.slice(commaIdx + 1) : pdfBase64;
+  let buffer;
+  try {
+    buffer = Buffer.from(b64, "base64");
+  } catch {
+    return res.status(400).json({ error: "Invalid base64 payload" });
+  }
+  if (buffer.length === 0) {
+    return res.status(400).json({ error: "Empty PDF payload" });
+  }
+
+  const parser = new PDFParse({ data: new Uint8Array(buffer) });
+  try {
+    const result = await parser.getText();
+    const text = (result?.text || "").trim();
+    if (!text) {
+      return res.status(422).json({
+        error: "Couldn't extract text from this PDF. It may be image-only — try paste text or a different file.",
+      });
+    }
+    res.json({
+      text,
+      pages: result?.pages?.length ?? result?.numPages ?? null,
+      chars: text.length,
+    });
+  } catch (err) {
+    console.error("PDF extract failed:", err?.message || err);
+    res.status(422).json({ error: "Couldn't read this PDF — file may be encrypted or malformed." });
+  } finally {
+    try { await parser.destroy(); } catch {}
+  }
+});
 
 // Main review endpoint using Server-Sent Events
 app.post("/api/review", requireUser, async (req, res) => {

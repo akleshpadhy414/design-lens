@@ -35,6 +35,20 @@ export const GENERATE_AGENTS = [
     color: "from-orange-500 to-red-500" },
 ];
 
+/**
+ * Read a File as a base64 string (no `data:` prefix) and POST it to
+ * /api/extract-pdf. Returns { text, pages, chars }.
+ */
+export async function extractPdfText(file) {
+  const dataUrl = await new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(new Error("Couldn't read the file"));
+    r.readAsDataURL(file);
+  });
+  return await apiPost("/api/extract-pdf", { pdfBase64: dataUrl });
+}
+
 async function authHeaders() {
   const token = await getAccessToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
